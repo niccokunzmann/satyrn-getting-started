@@ -69,6 +69,9 @@ them. Everything needed for that lives in this one directory.
     sed. `satyrn train small` fine-tunes on it, and `satyrn train test` scores any model on the
     test split, before and after training. Sources whose license or terms forbid it (Stack
     Overflow, RegexLib, regex101) are not used.
+20. **Credit and licensing.** The site credits [Satyrn AI](https://satyrn.ai/) on the front page,
+    on a credits page and in the footer of every page, together with the tools, models and data it
+    builds on. Every file has a license (REUSE, checked by `reuse lint`).
 
 ## Non-goals
 

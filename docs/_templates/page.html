@@ -1,0 +1,8 @@
+{#- Furo's page, with the credit to Satyrn AI at the bottom of every page. -#}
+{% extends "!page.html" %}
+{% block footer %}
+{{ super() }}
+<div class="satyrn-credit">
+  Builds on <a href="https://satyrn.ai/">Satyrn AI</a> · <a href="{{ pathto('credits') }}">Credits</a>
+</div>
+{% endblock footer %}

@@ -15,6 +15,10 @@ myst_heading_anchors = 3
 myst_substitutions = {"repository": REPOSITORY}
 
 html_theme = "furo"
+# The footer credits Satyrn AI on every page (_templates/page.html).
+templates_path = ["_templates"]
+html_static_path = ["_static"]
+html_css_files = ["credit.css"]
 html_title = "Local code generation"
 html_baseurl = "https://niccokunzmann.github.io/satyrn-getting-started/"
 html_theme_options = {

@@ -1,0 +1,5 @@
+/* The credit line in the footer (docs/_templates/page.html). */
+.satyrn-credit {
+  font-size: var(--font-size--small);
+  margin-top: 0.5rem;
+}

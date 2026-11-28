@@ -289,8 +289,12 @@ Every request is recorded here as a todo, in the order it was given. The goals b
 
 - [ ] Run `satyrn-codegen` (Path B) and its live test on an Apple Silicon Mac.
 - [ ] Decide whether `satyrn-agent/.venv` (created while analysing; git-ignored) should be deleted.
-- [ ] Give credit to Satyrn AI as https://satyrn.ai/ on the front page, a credits page and the footer.
-- [ ] Make the project comply with the REUSE specification, properly give all files a license.
+- [x] Give credit to Satyrn AI as https://satyrn.ai/ on the front page, a credits page and the footer.
+      → docs/credits.md (Satyrn AI, the tools, models and data sources), a line on the front page,
+        and a footer line on every page (docs/_templates/page.html)
+- [x] Make the project comply with the REUSE specification, properly give all files a license.
+      → REUSE.toml (MIT; GPL-3.0 for the ai-prompt-auto-commit files), `reuse lint` in pre-commit
+        passes
 
 ## Training data and training
 

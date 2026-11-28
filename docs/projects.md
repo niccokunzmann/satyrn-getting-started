@@ -1,6 +1,7 @@
 # The Satyrn projects
 
-This project builds on the [Satyrn](https://github.com/satyrn-ai) projects, “a human-centric
+This project builds on the projects of [Satyrn AI](https://satyrn.ai/)
+([on GitHub](https://github.com/satyrn-ai)), “a human-centric
 home for Python developers to do AI Our Way”.
 
 | Repository | What it is |

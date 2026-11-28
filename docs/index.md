@@ -7,6 +7,7 @@ A coding agent, [pi](https://pi.dev) or
 [Ollama](https://ollama.com) serves on your machine. The `satyrn` command downloads them in
 pinned, checksum-verified versions into a single folder, helps you choose a model that fits
 your computer, and starts and stops the model server for you.
+It builds on [Satyrn AI](https://satyrn.ai/), “AI Our Way”; see [Credits](credits.md).
 
 ## Quick start
 
@@ -127,6 +128,7 @@ speed
 reproducibility
 satyrn-engine
 projects
+credits
 reference
 contributing
 ```
