@@ -294,6 +294,33 @@ def test_satyrn_use_and_models_accept_a_trained_model(project: Path) -> None:
     assert re.search(rf"{re.escape(name)}\s+0 GB", listing.stdout), listing.stdout
 
 
+def test_the_untrained_model_is_listed_once_exported(project: Path) -> None:
+    layout = Layout(project)
+    name = training.BASE_MODEL
+    assert name not in agentconfig.known_models(layout)
+    layout.train_dir.mkdir(parents=True, exist_ok=True)
+    (layout.train_dir / training.BASE_RECORD).write_text(f'{{"model": "{name}", "digest": "abc"}}')
+    manifest = settings.manifests(layout, name)[0]
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
+    models = agentconfig.load_models(layout)
+    assert models[name]["trained"] is True
+    assert "untrained" in models[name]["description"]
+    assert name in agentconfig.known_models(layout)
+
+
+def test_the_untrained_model_points_to_export_base(project: Path) -> None:
+    out = satyrn(project, "use", training.BASE_MODEL)
+    assert out.returncode != 0
+    assert "satyrn train export --base" in out.stderr
+
+
+def test_export_takes_a_run_or_base(project: Path) -> None:
+    out = satyrn(project, "train", "export", "20261124-small", "--base")
+    assert out.returncode != 0
+    assert "not both" in out.stderr
+
+
 def test_export_needs_a_run_with_an_adapter(project: Path) -> None:
     out = satyrn(project, "train", "export")
     assert out.returncode != 0

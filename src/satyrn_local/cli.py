@@ -339,6 +339,9 @@ def add_training_commands(sub: argparse._SubParsersAction) -> None:
     tt.add_argument("--threads", type=int, default=training.THREADS, help=f"CPU threads (default {training.THREADS})")
     te = tsub.add_parser("export", help="make a run's model usable with satyrn code -m trained:<run>")
     te.add_argument("run", nargs="?", help="run folder name in training/ (default: the newest with an adapter)")
+    te.add_argument(
+        "--base", action="store_true", help=f"the untrained model instead, as {training.BASE_MODEL}, for comparisons"
+    )
 
 
 # --- entry point ---------------------------------------------------------------------------
@@ -426,7 +429,7 @@ def cmd_train(layout: Layout, pins: Pins, args: argparse.Namespace) -> int:
     if args.training == "status":
         return training.status(layout, args.run)
     if args.training == "export":
-        return training.export(layout, pins, args.run)
+        return training.export(layout, pins, args.run, base=args.base)
     if args.training == "test":
         return training.test(layout, pins, args)
     return training.show(layout)

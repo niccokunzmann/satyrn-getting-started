@@ -141,6 +141,8 @@ def listed(found: list[Choice], answer: str) -> str:
     """
     model = by_number(found, answer)
     if model not in {choice.model for choice in found}:
+        if model == training.BASE_MODEL:
+            raise SystemExit(f"{model} is not in Ollama yet; make it: satyrn train export --base")
         if model.startswith(training.PREFIX):
             run = model.removeprefix(training.PREFIX)
             raise SystemExit(f"{model} is not in Ollama yet; make it from the training run: satyrn train export {run}")

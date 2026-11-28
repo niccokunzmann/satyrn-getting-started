@@ -4,7 +4,8 @@
 its own, with a pinned model; its tools live in .runtime/train/, its runs in training/<run>/.
 `satyrn train test` scores a model on the test split of a question dataset (satyrn data regex).
 `satyrn train export` merges a run's adapter into the model and imports it into the project's
-Ollama as ``trained:<run>``, so that `satyrn code -m trained:<run>` can use it.
+Ollama as ``trained:<run>``, so that `satyrn code -m trained:<run>` can use it; with ``--base``
+it imports the untrained model the same way, as ``untrained:qwen2.5-0.5b``, for comparisons.
 Real training needs a rented NVIDIA GPU and is not part of satyrn yet.
 """
 
@@ -28,6 +29,8 @@ EXPORTER = Path(__file__).parent / "runners" / "export_model.py"
 ANSWERER = Path(__file__).parent / "runners" / "answer_tasks.py"
 TEST_DATA = "datasets/regex/test.jsonl"
 PREFIX = "trained:"  # Ollama name of a run's model: trained:<run>
+BASE_MODEL = "untrained:qwen2.5-0.5b"  # the pinned model without training (satyrn train export --base)
+BASE_RECORD = "untrained.json"  # in .runtime/train/ once BASE_MODEL is in Ollama
 MODEL_FILE = "model.json"  # in training/<run>/ once the run's model is in Ollama
 # The Qwen2.5 defaults from the model's generation_config.json.
 PARAMETERS = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "repeat_penalty": 1.1}
@@ -159,8 +162,16 @@ def modelfile(layout: Layout, weights: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def export(layout: Layout, pins: Pins, name: str | None = None) -> int:
-    """Merge the run's adapter into the model and import the result into Ollama as trained:<run>."""
+def export(layout: Layout, pins: Pins, name: str | None = None, *, base: bool = False) -> int:
+    """Merge the run's adapter into the model and import the result into Ollama as trained:<run>.
+
+    With ``base``, the untrained model takes the same path without an adapter (BASE_MODEL), so a
+    comparison differs only in the weights: same converter, chat template and parameters.
+    """
+    if base:
+        if name:
+            raise SystemExit("name a run or --base, not both")
+        return import_model(layout, pins, BASE_MODEL, None, layout.train_dir / BASE_RECORD, {})
     with_adapter = [run for run in runs(layout) if (run / "adapter" / "adapter_config.json").is_file()]
     if name:
         run = layout.training / name
@@ -176,21 +187,33 @@ def export(layout: Layout, pins: Pins, name: str | None = None) -> int:
     print(f"model of run {run.name} for satyrn code, as {target}:")
     if state.get("state") != "finished":
         print(f"  note     the run is {state.get('state')}; its adapter is from the last validation")
+    record = {"state": state.get("state"), "step": state.get("step")}
+    return import_model(layout, pins, target, run, run / MODEL_FILE, record)
+
+
+def import_model(layout: Layout, pins: Pins, target: str, run: Path | None, record_file: Path, record: dict) -> int:
+    """Convert the base model, with the adapter of ``run`` merged in if given, and import it into Ollama."""
+    if run is None:
+        print(f"the untrained model for comparisons, as {target}:")
     python, base = prepare(layout, pins)
     convert = pins.data["train"]["convert"]
     print("llama.cpp's converter (git commit from pins.toml):")
     converter = layout.train_dir / "llama.cpp"
     gitpin.checkout(convert["repo"], convert["commit"], converter, convert["paths"])
-    work = layout.train_dir / "export" / run.name
+    work = layout.train_dir / "export" / (run.name if run else "untrained")
     gguf = work / "model.gguf"
     print("export:")
-    command = [str(python), "-P", str(EXPORTER), "--model", str(base), "--adapter", str(run / "adapter")]
-    sys.stdout.flush()
-    subprocess.run([*command, "--out", str(work / "weights")], env=env(layout), check=True)
+    weights = base  # the untrained model is converted as it is
+    if run is not None:
+        weights = work / "weights"
+        command = [str(python), "-P", str(EXPORTER), "--model", str(base), "--adapter", str(run / "adapter")]
+        sys.stdout.flush()
+        subprocess.run([*command, "--out", str(weights)], env=env(layout), check=True)
+    work.mkdir(parents=True, exist_ok=True)
     with (work / "convert.log").open("w", encoding="utf-8") as log:
         command = [str(python), "-P", str(converter / "convert_hf_to_gguf.py"), "--outtype", "f16"]
         done = subprocess.run(
-            [*command, "--outfile", str(gguf), str(work / "weights")],
+            [*command, "--outfile", str(gguf), str(weights)],
             env=env(layout) | {"PYTHONPATH": str(converter)},  # its package conversion/ is next to it
             stdout=log,
             stderr=log,
@@ -198,7 +221,8 @@ def export(layout: Layout, pins: Pins, name: str | None = None) -> int:
         )
     if done.returncode != 0:
         raise SystemExit(f"the conversion to GGUF failed; see {work / 'convert.log'}")
-    shutil.rmtree(work / "weights")
+    if run is not None:
+        shutil.rmtree(weights)
     print(f"  gguf     {gguf.stat().st_size / 1e9:.1f} GB, 16 bit")
     (work / "Modelfile").write_text(modelfile(layout, gguf), encoding="utf-8")
     print("  import   into Ollama")
@@ -211,8 +235,8 @@ def export(layout: Layout, pins: Pins, name: str | None = None) -> int:
     shutil.rmtree(work)  # Ollama has its own copy now
     if "tools" not in capabilities:
         raise SystemExit(f"Ollama does not offer tool calls for {target} ({capabilities}); satyrn code needs them")
-    record = {"model": target, "digest": digest, "state": state.get("state"), "step": state.get("step")}
-    (run / MODEL_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    record = {"model": target, "digest": digest} | record
+    record_file.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"  ready    {target} ({', '.join(capabilities)})")
     print(f"\nuse it once:        satyrn code DIR -m {target}")
     print(f"make it the default: satyrn use {target}")
@@ -222,15 +246,19 @@ def export(layout: Layout, pins: Pins, name: str | None = None) -> int:
 def trained_models(layout: Layout) -> dict[str, dict]:
     """The runs' models that are in Ollama, with what `satyrn models` and the agents need."""
     found = {}
-    for record_file in sorted(layout.training.glob(f"*/{MODEL_FILE}")):
+    for record_file in [*sorted(layout.training.glob(f"*/{MODEL_FILE}")), layout.train_dir / BASE_RECORD]:
         try:
             record = json.loads(record_file.read_text(encoding="utf-8"))
         except OSError, ValueError:
             continue
         name = record.get("model", "")
-        if name.startswith(PREFIX) and settings.is_pulled(layout, name):
+        if name == BASE_MODEL:
+            description = "Qwen2.5-0.5B-Instruct untrained, exported like the trained runs, for comparisons"
+        else:
+            description = f"Qwen2.5-0.5B-Instruct trained with satyrn train (run {record_file.parent.name})"
+        if (name.startswith(PREFIX) or name == BASE_MODEL) and settings.is_pulled(layout, name):
             found[name] = {
-                "description": f"Qwen2.5-0.5B-Instruct trained with satyrn train (run {record_file.parent.name})",
+                "description": description,
                 "kind": "dense, 0.5B parameters, trained here",
                 "download_gb": 0,
                 "memory_gb": 1.5,
