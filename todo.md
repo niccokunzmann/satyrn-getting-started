@@ -288,7 +288,8 @@ Every request is recorded here as a todo, in the order it was given. The goals b
   - [x] Try a lower reasoning effort and compare `check` times (`bench --effort low`). → not faster
 
 - [ ] Run `satyrn-codegen` (Path B) and its live test on an Apple Silicon Mac.
-- [ ] Decide whether `satyrn-agent/.venv` (created while analysing; git-ignored) should be deleted.
+- [x] Decide whether `satyrn-agent/.venv` (created while analysing; git-ignored) should be deleted.
+      → the user: it can be deleted; deleted (125 MB, git-ignored, satyrn-agent unchanged)
 - [x] Give credit to Satyrn AI as https://satyrn.ai/ on the front page, a credits page and the footer.
       → docs/credits.md (Satyrn AI, the tools, models and data sources), a line on the front page,
         and a footer line on every page (docs/_templates/page.html)
@@ -352,9 +353,10 @@ Every request is recorded here as a todo, in the order it was given. The goals b
   - [x] Three rounds of 200 steps: does the validation loss keep falling? Answer in docs/train.md
         → 2.145 → 1.930 → 1.876 → 1.830; each round brings less; no overfitting within the first
         pass; factual answers stay wrong; no model calls tools reliably (0/5 each)
-- [ ] Compare with the untrained Qwen2.5-0.5B-Instruct in Ollama: does training on documents
-      weaken tool calls and chat, or was the base model just as weak?
-- [ ] What comparatively small language could a small model like the 0.5B one be useful in?
+- [x] Compare with the untrained Qwen2.5-0.5B-Instruct in Ollama: does training on documents
+      weaken tool calls and chat, or was the base model just as weak? → see below: tool calls get
+      weaker with more training (hello.py 12 → 14 → 3 → 1 of 20), chat stays the same
+- [x] What comparatively small language could a small model like the 0.5B one be useful in?
   - [x] Answer with candidates and criteria → the task size matters more than the language size:
         short one-shot answers that a program can check (SQLite SQL, regular expressions), trained
         on checked question–answer pairs, used without tool calls
@@ -386,3 +388,26 @@ Every request is recorded here as a todo, in the order it was given. The goals b
   - [x] Documented in docs/data.md#regex-tasks
 - [ ] Optional: score gpt-oss:20b on the regex tests with a larger token limit or low reasoning
       effort, so empty answers do not count against it (hours on this CPU)
+
+## Faster first answers, the untrained model
+
+- [x] Continue. → credits for Satyrn AI (front page, credits page, footer); REUSE was already met
+- [ ] If warming up speeds the first answer, warm the model up. Anything that gives a faster answer
+      is good, as long as it does not use more memory and does not take the whole CPU.
+  - [ ] Measure whether a warm-up at `satyrn start` (another folder than `satyrn code`'s) helps:
+        `experiments/warmup_folder.py`
+- [ ] Make a compact context the default if it is faster.
+  - [ ] Measure a compact pi context (`experiments/instructions/pi-compact.md`) against the
+        default with `satyrn bench --harness pi --warmup`: warm-up time, task time, passed
+- [x] Compare the untrained Qwen2.5-0.5B-Instruct with the trained models.
+  - [x] `satyrn train export --base`: the untrained model through the same converter, template and
+        parameters, as `untrained:qwen2.5-0.5b`, so only the weights differ
+  - [x] `experiments/small_models.py`: tool calls (pi's `write` tool), simple questions, a
+        function, PEP 750; seeds 1..N; every answer checked by the program
+  - [x] 20 seeds per request; results in docs/train.md#was-the-untrained-model-just-as-weak
+        → hello.py right: untrained 12, 200 steps 14, 400 steps 3, 600 steps 1, regex model 0 of
+        20; questions and is_even 20/20 for all; PEP 750 0/20 for all. The untrained model's
+        misses are calls with invalid JSON (`\'`) that Ollama drops; the longer-trained models
+        write the code into the reply or type the call as text
+  - [x] `satyrn check` with the untrained model → empty answer after 37 s, no file
+- [x] `satyrn-agent/.venv` can be deleted. → deleted

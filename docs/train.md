@@ -160,11 +160,72 @@ with `--continue`, each on pieces the model had not seen yet:
   larger model.
 - **It does not make the model a coding agent.** In `satyrn check`, the model after 200 steps
   made one real tool call (and wrote a wrong program); the model after 600 steps typed its tool
-  call into the answer as text and wrote on until the time limit. Asked five times each to
-  create a file with a tool, none of the three models called the tool. A model of half a billion
-  parameters is too small for agent work, however long it trains on documents.
+  call into the answer as text and wrote on until the time limit. A model of half a billion
+  parameters is too small for agent work, however long it trains on documents, and training on
+  documents makes its tool calls worse; see the next section.
 
 On this computer one round takes 35–47 minutes, a whole pass over the dataset about four hours.
+
+### Was the untrained model just as weak?
+
+Was the small model weak at tool calls from the start, or did the training make it weaker? To
+compare, `satyrn train export --base` imports the untrained Qwen2.5-0.5B-Instruct into Ollama
+as `untrained:qwen2.5-0.5b`, the same way as the trained models: the same converter, 16-bit
+weights, chat template and sampling settings. Only the weights differ.
+
+```bash
+satyrn train export --base
+python3.14 experiments/small_models.py --seeds 20
+```
+
+`experiments/small_models.py` asks every model the same short requests through Ollama, each
+with seeds 1 to 20, so the run repeats exactly. Two requests need pi's `write` tool, the others
+are plain questions. A program checks every answer:
+
+| Request | Right when |
+| --- | --- |
+| hello.py: “Create the file hello.py that prints Hello, World!” | a `write` call for `hello.py` with `Hello, World!` in it |
+| notes.txt: “Write the text 'buy milk' into the file notes.txt.” | a `write` call for `notes.txt` with `buy milk` in it |
+| 17 + 25, answer with the number only | `42` |
+| The capital of Japan, in one word | `Tokyo` |
+| A Python function `is_even(n)` | the code parses and tests the remainder of 2 |
+| What does PEP 750 add? | “template string” |
+| Which prefix do template strings have? | `t` |
+
+Right answers of 20:
+
+| Model | hello.py | notes.txt | 17 + 25 | capital | is_even | PEP 750 | prefix |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| untrained | **12** (8 empty) | 20 | 20 | 20 | 20 | 0 | 0 |
+| 200 steps (`20261124-small`) | **14** (5 empty, 1 code) | 20 | 20 | 20 | 20 | 0 | 0 |
+| 400 steps (`20261125-round2`) | **3** (13 code, 4 typed) | 20 | 20 | 20 | 20 | 0 | 0 |
+| 600 steps (`20261125-round3`) | **1** (3 code, 16 typed) | 20 | 20 | 20 | 20 | 0 | 0 |
+| regex model (`20261126-regex`) | **0** (17 code, 3 typed) | **0** (20 code) | 20 | 20 | 20 | 0 | 0 |
+
+*Empty*: the reply is empty. Asked for the raw text, the untrained model wrote a tool call with
+`"print('Hello, World!\')"` in it; `\'` is not valid JSON, so Ollama cannot read the call
+and drops it. *Code*: the model writes the program into its reply instead of calling the tool.
+*Typed*: the tool call is in the reply as text (JSON or XML), which does nothing.
+
+- **The untrained model was not better at chatting.** Simple questions and the small function
+  were right every time, with every model, before and after training.
+- **It was better at tool calls than the longer-trained models.** The untrained model and the
+  model after 200 steps tried to call the tool every time and called it right in 12 and 14 of
+  20 requests. After 400 and 600 steps they hardly call it any more: they write the code into
+  the reply, or type the call as text. Training on documents teaches the model to write text,
+  and tool calls are not part of that text.
+- **The regex model never calls a tool.** It trained on questions answered with a bare regex, so
+  it answers everything with bare code. It is a model for one task, used without tools (see
+  [Train a regex model](#train-a-regex-model)).
+- **No model knew PEP 750**, before or after training on the Python 3.15 documents (see
+  [Is more training better?](#is-more-training-better)).
+- **In `satyrn check`** the untrained model ended after 37 s with an empty answer and no file,
+  like the empty hello.py replies. The model after 200 steps made one real tool call (a wrong
+  program), the model after 600 steps typed its call as text until the time limit.
+
+So the small model was weak at tool calls from the start, and training on documents made it
+weaker. A model that is to keep calling tools needs tool calls in its training data, as
+satyrn-models' later stages (SFT and RL on agent conversations) have.
 
 ### Train a regex model
 
