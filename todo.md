@@ -136,8 +136,9 @@ Every request is recorded here as a todo, in the order it was given. The goals b
         1,675 tokens in 88 s vs 870 in 39 s; warm 21 s vs 6 s. Writing dominates warm runs (~45 s).
         Tools (2.5 KB) cannot be changed; `shell_type`/`unified_exec` switches do not change them.
         → docs/models.md "What makes it faster"; `bench --instructions/--set/--warm`
-  - [ ] Make a compact context the default (keep the sandbox note for interactive approvals,
+  - [x] Make a compact context the default (keep the sandbox note for interactive approvals,
         name the shell via @SHELL@, drop the environment block) and validate it with `bench`.
+        → done for pi (the default agent); Open Interpreter keeps its context, see below
 - [x] Measure how long the models take to read the context before the instruction.
       → gpt-oss:20b 73 s (1,559 tokens), qwen3.6:35b-a3b 85 s (2,760), qwen3-coder:30b 132 s
       (3,012), qwen3.8:27b 464 s (2,886); about 40-65 % of a run; docs/models.md
@@ -219,9 +220,10 @@ Every request is recorded here as a todo, in the order it was given. The goals b
       help? → answered from the measurements (gpt-oss:20b): the lean context saves ~50 s on the first task
       after loading (2:33 → 1:48), little once the model is loaded (1:00 vs 1:07); keeping the model
       loaded saves the most; then writing (~45 s at 5.3 tokens/s) dominates.
-  - [ ] Decide: make a compact context the default (see above).
-  - [ ] Decide: warm the model up after `satyrn start` (read the fixed context once), so the first task
-        is as fast as later ones.
+  - [x] Decide: make a compact context the default (see above). → the user: if it is faster;
+        it is for pi (see "Faster first answers" below)
+  - [x] Decide: warm the model up after `satyrn start` (read the fixed context once), so the first task
+        is as fast as later ones. → the user: yes, if it is faster; it is (19 s sooner)
 
 - [x] An example run in the docs that asks for hello world, as an animated GIF and as text/HTML. → a real
       session recorded by `docs/example/record.py` (pseudo-terminal, real model); asciicast, GIF, text
@@ -254,9 +256,10 @@ Every request is recorded here as a todo, in the order it was given. The goals b
 - [x] Quick start should also mention uv. → a `uv` tab next to Linux/macOS and Windows
 
 - [x] "What you need" should list what you need, not Node.js. → row removed (satyrn brings its own Node.js)
-- [ ] Can the model load the context before the first request? → yes: `satyrn code` lets the coding agent
+- [x] Can the model load the context before the first request? → yes: `satyrn code` lets the coding agent
       send a tiny warm-up request in the background, so Ollama has the fixed context cached when the user's
       first request arrives (measured: ~1:00 warm vs ~2:33 cold). Build it after the pi integration.
+      → built (`satyrn code`, and now `satyrn start` too); docs/speed.md
 
 - [x] Finish this up and publish the current state. → committed, pushed, deploy checked
 
@@ -392,13 +395,19 @@ Every request is recorded here as a todo, in the order it was given. The goals b
 ## Faster first answers, the untrained model
 
 - [x] Continue. → credits for Satyrn AI (front page, credits page, footer); REUSE was already met
-- [ ] If warming up speeds the first answer, warm the model up. Anything that gives a faster answer
+- [x] If warming up speeds the first answer, warm the model up. Anything that gives a faster answer
       is good, as long as it does not use more memory and does not take the whole CPU.
-  - [ ] Measure whether a warm-up at `satyrn start` (another folder than `satyrn code`'s) helps:
-        `experiments/warmup_folder.py`
-- [ ] Make a compact context the default if it is faster.
-  - [ ] Measure a compact pi context (`experiments/instructions/pi-compact.md`) against the
-        default with `satyrn bench --harness pi --warmup`: warm-up time, task time, passed
+      → `satyrn start` warms up too (once, about half a minute of CPU, no extra memory);
+        `--no-warmup`; docs/speed.md#warm-up-at-satyrn-start
+  - [x] Measure whether a warm-up at `satyrn start` (another folder than `satyrn code`'s) helps:
+        `experiments/warmup_folder.py` → folder B after A reads 21 of 937 tokens; real
+        conversation, request 5 s after opening: 39/51 s without, 19/20/31 s with it
+  - [x] Found on the way: pi sent the system prompt to gpt-oss as `developer`, which Ollama drops,
+        so the model never saw satyrn's context (since 10 November) → sent as `system` now
+- [x] Make a compact context the default if it is faster.
+  - [x] Measure a compact pi context against the default with `satyrn bench --harness pi --warmup`
+        → warm-up 37–39 s vs 47–48 s, task as fast, 3/3 passed each → config/context/pi.md is
+        the compact one now; Open Interpreter keeps its context (lean was not faster once read)
 - [x] Compare the untrained Qwen2.5-0.5B-Instruct with the trained models.
   - [x] `satyrn train export --base`: the untrained model through the same converter, template and
         parameters, as `untrained:qwen2.5-0.5b`, so only the weights differ
@@ -411,3 +420,4 @@ Every request is recorded here as a todo, in the order it was given. The goals b
         write the code into the reply or type the call as text
   - [x] `satyrn check` with the untrained model → empty answer after 37 s, no file
 - [x] `satyrn-agent/.venv` can be deleted. → deleted
+- [x] Continue, do not wait for my input.

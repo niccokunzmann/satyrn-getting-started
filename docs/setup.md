@@ -137,7 +137,7 @@ satyrn setup --no-model        # download and verify Ollama, Open Interpreter, N
 satyrn models                  # which models fit this computer
 satyrn pull gpt-oss:20b        # download a model
 satyrn use gpt-oss:20b         # make it the default
-satyrn start                   # start the model server in the background
+satyrn start                   # start the model server, load the model, warm it up
 satyrn status                  # what is installed, running and loaded
 ```
 
@@ -149,7 +149,7 @@ safe: finished steps are skipped.
 | Setting | Default | How to change it |
 | --- | --- | --- |
 | Coding agent | pi | `satyrn setup --harness NAME`, or `--pi` / `--open-interpreter` for one session |
-| Warm-up before the first request | on | `satyrn code --no-warmup` ([Speed](speed.md)) |
+| Warm-up before the first request | on, at `satyrn start` and when `satyrn code` opens | `satyrn start --no-warmup`, `satyrn code --no-warmup` ([Speed](speed.md)) |
 | Model loaded at `satyrn start` | your default model | — |
 | Model | the guide's recommendation, else `gpt-oss:20b` | `satyrn use MODEL`, or `-m MODEL` for one session |
 | Folder the model works in | the folder you name, or the current one | `satyrn code DIR` |

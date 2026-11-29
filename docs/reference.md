@@ -15,7 +15,7 @@ Without the installed command, write `python3.14 satyrn.py COMMAND` in the proje
 | `use MODEL` | Make a listed model your default, by name or by its number in `satyrn models`. |
 | `setup [--harness NAME] [--model M] [--no-model]` | Download and verify Ollama, Open Interpreter, Node.js and pi, write their settings, download the default model (or `M`). `--harness pi` or `--harness open-interpreter` sets the default coding agent. |
 | `pull MODEL` | Download a model; asks first if the available build differs from `pins.toml`. |
-| `start` / `stop` | Start the Ollama server in the background and load your default model / stop it. |
+| `start` / `stop` | Start the Ollama server in the background, load your default model and let your coding agent read its context once (`--no-warmup`: not) / stop it. |
 | `serve` | Run the server in the foreground; {kbd}`Ctrl+C` stops it. |
 | `status` | Show the server, the installed models and the loaded ones. |
 | `check [--harness NAME] [--model M] [--effort E] [--timeout S]` | The model writes `sqrt.py`; the program is then run and its output checked. |

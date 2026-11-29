@@ -134,8 +134,9 @@ before (`--warm`):
 | lean, 3.5 KB | still loaded | 124 new tokens in 6 s | 1:07 |
 
 - **Keep the model loaded.** Once Ollama has read the context, later tasks only read what is
-  new, and a task takes about a minute. The first task after `satyrn start` (or after 30
-  idle minutes) pays the full reading time.
+  new, and a task takes about a minute. `satyrn start` therefore lets the coding agent read
+  its context once right after loading the model, so the first task does not pay the full
+  reading time ([Speed](speed.md#warm-up-at-satyrn-start)).
 - **A shorter context halves the reading time** of that first task, about 50 seconds here.
   The 2.5 KB of tool definitions are fixed by Open Interpreter and cannot be shortened.
 - **Once loaded, writing dominates:** about 45 seconds of a one-minute task is the model
@@ -145,7 +146,10 @@ before (`--warm`):
 
 One run with the current context took 6:13 and one lean run 3:05, both while other work ran on
 the same computer; the medians are not affected much. The lean variant is in
-`experiments/instructions/lean.md`; making a compact context the default is the next step.
+`experiments/instructions/lean.md`. Open Interpreter keeps the current context: once the model
+has read it, the lean one was not faster (1:07 against 1:00), and the warm-ups at `satyrn start`
+and `satyrn code` do the first reading in advance. pi, the default coding agent, got a compact
+system prompt, which is faster there ([Speed](speed.md#a-compact-system-prompt-for-pi)).
 
 ## Benchmark your own computer
 
