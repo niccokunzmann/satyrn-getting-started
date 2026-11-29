@@ -29,6 +29,7 @@ from . import (
     procs,
     settings,
     training,
+    warmup,
 )
 from .bench import interpreter_env
 from .layout import IS_WINDOWS, Layout, Pins, platform_key
@@ -218,36 +219,9 @@ def _start_if_wanted(layout: Layout, pins: Pins) -> None:
     if ollama.is_up(pins):
         return
     if sys.stdin.isatty() and guide.ask_yes("The model server is not running. Start it now?"):
-        ollama.start(layout, pins)
+        warmup.start_server(layout, pins, warm=False)  # satyrn code warms up in its own folder
         return
     raise SystemExit("The model server is not running; start it first: satyrn start")
-
-
-def start_warmup(layout: Layout, pins: Pins, harness: str, model: str, folder: Path) -> None:
-    """Let the coding agent send its whole context once, in the background, while the user types.
-
-    Ollama then has the context in its cache (and the model in memory) when the first real request
-    arrives, so only the request itself is read. It is a separate session: the user's
-    conversation sees nothing of it. Output goes to .runtime/warmup.log.
-    """
-    if harness == "pi":
-        piagent.write_config(layout, pins)
-        args = ["--print", "--no-session", "--model", piagent.model_ref(model), bench.WARMUP_PROMPT]
-        cmd, env, cwd = piagent.command(layout, args), piagent.env(layout, pins), folder
-    else:
-        agentconfig.write_catalog(layout, pins)
-        cmd = [str(layout.interpreter_exe()), "exec", "--oss", "-m", model, "--skip-git-repo-check", "--ephemeral"]
-        cmd, env, cwd = [*cmd, "-C", str(folder), bench.WARMUP_PROMPT], interpreter_env(layout, pins), None
-    with (layout.runtime / "warmup.log").open("w", encoding="utf-8") as log:
-        subprocess.Popen(
-            cmd,
-            env=env,
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            start_new_session=not IS_WINDOWS,
-        )
 
 
 def cmd_code(layout: Layout, pins: Pins, args: argparse.Namespace) -> int:
@@ -262,7 +236,7 @@ def cmd_code(layout: Layout, pins: Pins, args: argparse.Namespace) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     harness = args.harness or settings.default_harness(layout)
     if not args.prompt and not args.no_warmup:
-        start_warmup(layout, pins, harness, model, folder)
+        warmup.start(layout, pins, harness, model, folder)
     if harness == "pi":
         prompt = ["--print", args.prompt] if args.prompt else []
         return run_pi(layout, pins, ["--model", piagent.model_ref(model), *prompt], cwd=folder)
@@ -380,7 +354,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--harness", choices=settings.HARNESSES, help="default coding agent for `satyrn code` (default: pi)")
     sub.add_parser("verify", help="re-check every pinned checksum and the model digest")
     sub.add_parser("serve", help="run Ollama in the foreground (Ctrl+C stops it)")
-    sub.add_parser("start", help="start Ollama in the background")
+    st = sub.add_parser("start", help="start Ollama in the background, load your model and warm it up")
+    st.add_argument("--no-warmup", action="store_true", help="do not let the coding agent read its context now")
     sub.add_parser("stop", help="stop the Ollama started with 'start'")
     sub.add_parser("status", help="show server, installed and loaded models")
     pl = sub.add_parser("pull", help="pull another model into .runtime/models")
@@ -469,7 +444,7 @@ HANDLERS: dict[str | None, Callable[[Layout, Pins, argparse.Namespace], int]] = 
     "data": cmd_data,
     "train": cmd_train,
     "serve": _simple(ollama.serve),
-    "start": _simple(ollama.start),
+    "start": lambda layout, pins, args: warmup.start_server(layout, pins, warm=not args.no_warmup) or 0,
     "stop": _simple(ollama.stop),
 }
 

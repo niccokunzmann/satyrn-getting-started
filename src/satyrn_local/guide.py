@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import fetch, machine, modelinfo, ollama, piagent, settings
+from . import fetch, machine, modelinfo, ollama, piagent, settings, warmup
 from .layout import Layout, Pins
 
 Step = Callable[[], object]
@@ -130,7 +130,7 @@ def run(layout: Layout, pins: Pins, *, interactive: bool, setup: Step, pull: Cal
         if not ask_yes("Start the model server now? It runs until `satyrn stop`."):
             print("Later: satyrn start")
             return 0
-        ollama.start(layout, pins)
+        warmup.start_server(layout, pins)
         print()
     print(f"Ready. Let {model} write code in a folder of your choice:\n\n  satyrn code ~/ai-code\n")
     print("Stop the model server when you are done: satyrn stop")

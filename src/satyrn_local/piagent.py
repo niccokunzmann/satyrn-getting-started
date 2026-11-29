@@ -104,7 +104,11 @@ def write_config(layout: Layout, pins: Pins) -> None:
     for name, info in agentconfig.load_models(layout).items():
         model = {"id": name, "name": name, "contextWindow": pins.context_length, "maxTokens": 8192}
         if info.get("reasoning_efforts"):  # pi then passes its thinking level on as reasoning_effort
-            model |= {"reasoning": True, "compat": {"supportsReasoningEffort": True}}
+            # For a reasoning model pi would send the system prompt with the role "developer", and
+            # Ollama (0.40.15) drops such messages: the model would never see config/context/pi.md,
+            # AGENTS.md or the working folder. As "system" Ollama gives it to the model.
+            compat = {"supportsReasoningEffort": True, "supportsDeveloperRole": False}
+            model |= {"reasoning": True, "compat": compat}
         models.append(model)
     providers = {
         PROVIDER: {

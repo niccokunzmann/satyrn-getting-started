@@ -38,6 +38,8 @@ def test_pi_settings_list_every_model_and_carry_the_satyrn_context(project: Path
     assert {m["contextWindow"] for m in provider["models"]} == {PINS.context_length}
     reasoning = {m["id"] for m in provider["models"] if m.get("reasoning")}
     assert reasoning == {"gpt-oss:20b"}, "only models with reasoning efforts in config/models.toml"
+    # Ollama drops "developer" messages, so the model would never see the system prompt.
+    assert all(m["compat"]["supportsDeveloperRole"] is False for m in provider["models"] if m.get("reasoning"))
     assert json.loads((layout.pi_home / "settings.json").read_text())["enableInstallTelemetry"] is False
     system = (layout.pi_home / "SYSTEM.md").read_text()
     assert system == (project / "config" / "context" / "pi.md").read_text()
@@ -76,3 +78,9 @@ def test_pi_runs_through_satyrn() -> None:
         [sys.executable, str(ROOT / "satyrn.py"), "pi", "--version"], capture_output=True, text=True, check=True
     )
     assert PINS.data["pi"]["version"] in out.stdout
+
+
+def test_start_warms_up_unless_asked_not_to() -> None:
+    assert build_parser().parse_args(["start"]).no_warmup is False
+    assert build_parser().parse_args(["start", "--no-warmup"]).no_warmup is True
+    assert build_parser().parse_args(["code", "x", "--no-warmup"]).no_warmup is True

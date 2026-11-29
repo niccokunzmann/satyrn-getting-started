@@ -112,11 +112,12 @@ def _alive(pid: int) -> bool:
     return True
 
 
-def start(layout: Layout, pins: Pins) -> None:
+def start(layout: Layout, pins: Pins) -> bool:
+    """Start the server in the background and load the default model; False if it was running."""
     pid = _pid(layout)
     if pid and _alive(pid) and is_up(pins):
         print(f"Ollama already running (pid {pid}) on 127.0.0.1:{pins.port}")
-        return
+        return False
     if is_up(pins):
         raise SystemExit(f"another server already listens on port {pins.port}; stop it or change [ollama].port")
     layout.runtime.mkdir(parents=True, exist_ok=True)
@@ -127,6 +128,7 @@ def start(layout: Layout, pins: Pins) -> None:
     print(f"Ollama started (pid {proc.pid}) on 127.0.0.1:{pins.port}; log: {layout.logfile}")
     preload(pins, settings.default_model(layout, pins))
     print("stop it with: satyrn stop")
+    return True
 
 
 def preload(pins: Pins, model: str) -> None:
